@@ -105,6 +105,10 @@ exports.ENV_FEES = {
     // Still deliberately NOT the dumpster's $150; don't reconcile the two.
     propaneTank: 300.00,
     fireExtinguisher: 100.00, // same as the dumpster catalog
+    // Solar panel: $120 a panel ON TOP of the load size — the panel still takes
+    // up truck space and is priced by volume like anything else; this is the
+    // disposal on top (Reno 2026-12-04, was $40 in the Workiz pricebook).
+    solarPanel: 120.00, // per panel
 };
 exports.OTHER_RATES = {
     carpetDemo: 3.00, // per sq ft
@@ -328,6 +332,7 @@ function calculateJunkEstimate(input) {
             waterHeaterLarge: (Number(input.waterHeaterLargeCount) || 0) * exports.ENV_FEES.waterHeaterLarge,
             propaneTank: (Number(input.propaneTankCount) || 0) * exports.ENV_FEES.propaneTank,
             fireExtinguisher: (Number(input.fireExtinguisherCount) || 0) * exports.ENV_FEES.fireExtinguisher,
+            solarPanel: (Number(input.solarPanelCount) || 0) * exports.ENV_FEES.solarPanel,
             greenWaste: (Number(input.greenWasteCount) || 0) * exports.OTHER_RATES.greenWaste,
             carpetDemo: (Number(input.carpetDemoSqft) || 0) * exports.OTHER_RATES.carpetDemo,
         };
