@@ -100,6 +100,10 @@ export const ENV_FEES = {
   // Still deliberately NOT the dumpster's $150; don't reconcile the two.
   propaneTank: 300.00,
   fireExtinguisher: 100.00, // same as the dumpster catalog
+  // Solar panel: $120 a panel ON TOP of the load size — the panel still takes
+  // up truck space and is priced by volume like anything else; this is the
+  // disposal on top (Reno 2026-12-04, was $40 in the Workiz pricebook).
+  solarPanel: 120.00,     // per panel
 } as const;
 
 export const OTHER_RATES = {
@@ -343,6 +347,8 @@ export type JunkEstimateInput = {
   waterHeaterLargeCount?: number | string;
   /** Propane tanks — $300/tank hazmat handling. See ENV_FEES.propaneTank. */
   propaneTankCount?: number | string;
+  /** Solar panels — $120/panel on top of the load size. See ENV_FEES.solarPanel. */
+  solarPanelCount?: number | string;
   fireExtinguisherCount?: number | string;
   greenWasteCount?: number | string;
   carpetDemoSqft?: number | string;
@@ -442,6 +448,7 @@ export function calculateJunkEstimate(input: JunkEstimateInput): JunkEstimateRes
       waterHeaterLarge: (Number(input.waterHeaterLargeCount) || 0) * ENV_FEES.waterHeaterLarge,
       propaneTank: (Number(input.propaneTankCount) || 0) * ENV_FEES.propaneTank,
       fireExtinguisher: (Number(input.fireExtinguisherCount) || 0) * ENV_FEES.fireExtinguisher,
+      solarPanel: (Number(input.solarPanelCount) || 0) * ENV_FEES.solarPanel,
       greenWaste: (Number(input.greenWasteCount) || 0) * OTHER_RATES.greenWaste,
       carpetDemo: (Number(input.carpetDemoSqft) || 0) * OTHER_RATES.carpetDemo,
     };

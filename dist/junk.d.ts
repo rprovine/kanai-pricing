@@ -61,6 +61,7 @@ export declare const ENV_FEES: {
     readonly waterHeaterLarge: 90;
     readonly propaneTank: 300;
     readonly fireExtinguisher: 100;
+    readonly solarPanel: 120;
 };
 export declare const OTHER_RATES: {
     readonly carpetDemo: 3;
@@ -169,6 +170,8 @@ export type JunkEstimateInput = {
     waterHeaterLargeCount?: number | string;
     /** Propane tanks — $300/tank hazmat handling. See ENV_FEES.propaneTank. */
     propaneTankCount?: number | string;
+    /** Solar panels — $120/panel on top of the load size. See ENV_FEES.solarPanel. */
+    solarPanelCount?: number | string;
     fireExtinguisherCount?: number | string;
     greenWasteCount?: number | string;
     carpetDemoSqft?: number | string;
