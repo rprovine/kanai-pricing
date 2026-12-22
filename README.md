@@ -25,7 +25,8 @@ Drift was inevitable. Today every consumer depends on this package; the math is 
 - `ENV_FEES` — per-unit environmental disposal fees (freon, mattresses, tires, batteries, etc.)
 - `OTHER_RATES` — carpet demo, hot tub, piano, towing, hauling-per-hour, etc.
 - `DUMP_LOCATIONS` — per-ton rates for each dump site
-- `LABOR_RATE`, `INCLUDED_HOURS`, `INCLUDED_CREW` — labor baseline
+- `LABOR_RATE`, `INCLUDED_HOURS`, `INCLUDED_CREW` — labor baseline. Included labor is 15 min for a 2-person crew per 1/4 load (`INCLUDED_MINUTES_PER_QUARTER_LOAD`), so a full truck includes 1 hour (`INCLUDED_HOURS`); since v0.24.0, was 2 hours
+- `loadsFor(truckFraction, truckFullLoads)`, `includedLaborHours(truckFraction, truckFullLoads)`, `includedLaborHoursForLoads(loads)` — the labor a load size includes
 - `HI_TAX_RATE` (decimal `0.04712`) + `HI_TAX_PERCENT` (`4.712` for display)
 - `ESTIMATE_BONUS_TIERS`, `BONUS_QUALIFICATION_PCT` — Free-Estimate closing-bonus payouts
 
@@ -34,7 +35,7 @@ Drift was inevitable. Today every consumer depends on this package; the math is 
 - `DIFFICULTY_LABOR_MULTIPLIERS` — `easy` 1.0 / `moderate` 1.3 / `difficult` 1.7
 - `Difficulty` type
 - `estimateLaborHours(truckFraction, truckFullLoads, difficulty)`
-- `calculateLaborCost(estimatedHours, crewSize)`
+- `calculateLaborCost(estimatedHours, crewSize, includedHours = INCLUDED_HOURS)` — pass the load's `includedLaborHours()`
 
 **Functions:**
 - `estimateWeight(truckFraction, truckFullLoads)` → lbs

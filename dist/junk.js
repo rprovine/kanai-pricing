@@ -18,7 +18,10 @@
  * defaults below are the printed rate-sheet values.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.BONUS_QUALIFICATION_PCT = exports.ESTIMATE_BONUS_TIERS = exports.HI_TAX_PERCENT = exports.HI_TAX_RATE = exports.HAULING_MIN_HOURS = exports.DIFFICULTY_LABOR_MULTIPLIERS = exports.LABOR_HOURS_BY_FRACTION = exports.INCLUDED_CREW = exports.INCLUDED_HOURS = exports.LABOR_RATE = exports.DUMP_LOCATIONS = exports.OTHER_RATES = exports.ENV_FEES = exports.DUMPSTER_PRICES = exports.FRACTION_OPTIONS = exports.FRACTION_VALUES = exports.LOAD_PRICES = void 0;
+exports.BONUS_QUALIFICATION_PCT = exports.ESTIMATE_BONUS_TIERS = exports.HI_TAX_PERCENT = exports.HI_TAX_RATE = exports.HAULING_MIN_HOURS = exports.DIFFICULTY_LABOR_MULTIPLIERS = exports.LABOR_HOURS_BY_FRACTION = exports.INCLUDED_CREW = exports.INCLUDED_HOURS = exports.INCLUDED_MINUTES_PER_QUARTER_LOAD = exports.LABOR_RATE = exports.DUMP_LOCATIONS = exports.OTHER_RATES = exports.ENV_FEES = exports.DUMPSTER_PRICES = exports.FRACTION_OPTIONS = exports.FRACTION_VALUES = exports.LOAD_PRICES = void 0;
+exports.loadsFor = loadsFor;
+exports.includedLaborHoursForLoads = includedLaborHoursForLoads;
+exports.includedLaborHours = includedLaborHours;
 exports.estimateLaborHours = estimateLaborHours;
 exports.calculateLaborCost = calculateLaborCost;
 exports.calculateHaulingCost = calculateHaulingCost;
@@ -143,26 +146,40 @@ exports.DUMP_LOCATIONS = {
 // ─── Labor & weight ─────────────────────────────────────────────────
 const FULL_TRUCK_LBS = 3500;
 exports.LABOR_RATE = 100; // $/hour/person beyond the included
-exports.INCLUDED_HOURS = 2; // hours of labor included in a full truck
+/**
+ * Labor included in the load price: 15 minutes for a 2-person crew per
+ * 1/4 load — 1/2 = 30 min, a full load = 1 hour, 2 + 1/2 = 2.5 hours
+ * (Reno 2026-12-21; was 2 hours per full load). Anything past that bills
+ * at LABOR_RATE per person-hour.
+ */
+exports.INCLUDED_MINUTES_PER_QUARTER_LOAD = 15;
+exports.INCLUDED_HOURS = (exports.INCLUDED_MINUTES_PER_QUARTER_LOAD * 4) / 60; // hours included with ONE full truck (1)
 exports.INCLUDED_CREW = 2; // people included in the labor pool
-/** Hours of labor a full crew is expected to take per truck fraction. */
-exports.LABOR_HOURS_BY_FRACTION = {
-    None: 0,
-    Empty: 0,
-    Minimum: 0.5,
-    "1/8": 0.5,
-    "1/6": 0.5,
-    "1/4": 0.75,
-    "1/3": 1.0,
-    "3/8": 1.0,
-    "1/2": 1.25,
-    "5/8": 1.5,
-    "2/3": 1.5,
-    "3/4": 1.75,
-    "5/6": 1.75,
-    "7/8": 2.0,
-    Full: 2.0,
-};
+/** Hours rounded to the cent of an hour, so estimate and allowance compare exactly. */
+function roundHours(h) {
+    return Math.round(h * 100) / 100;
+}
+/** Truckloads as a number: 2 full + "1/2" = 2.5. */
+function loadsFor(truckFraction, truckFullLoads = 0) {
+    const full = Number(truckFullLoads) || 0;
+    const key = truckFraction || "None";
+    const part = key === "Empty" ? 0 : (exports.FRACTION_VALUES[key] ?? 0);
+    return full + part;
+}
+/** Labor hours included with a load of `loads` truckloads (0.25 → 0.25 hr). */
+function includedLaborHoursForLoads(loads) {
+    return loads > 0 ? roundHours(loads * exports.INCLUDED_HOURS) : 0;
+}
+/** Labor hours included with a load size: "1/2" → 0.5, 1 full + "1/4" → 1.25. */
+function includedLaborHours(truckFraction, truckFullLoads = 0) {
+    return includedLaborHoursForLoads(loadsFor(truckFraction, truckFullLoads));
+}
+/**
+ * Base labor hours per truck fraction at easy difficulty — the hours
+ * included with that load (15 min per 1/4), so an easy job bills no
+ * extra labor unless the estimator enters more time.
+ */
+exports.LABOR_HOURS_BY_FRACTION = Object.fromEntries([...Object.keys(exports.FRACTION_VALUES), "Empty"].map((k) => [k, includedLaborHours(k)]));
 /** Multiplier applied on top of the base hours from LABOR_HOURS_BY_FRACTION. */
 exports.DIFFICULTY_LABOR_MULTIPLIERS = {
     easy: 1.0,
@@ -170,40 +187,34 @@ exports.DIFFICULTY_LABOR_MULTIPLIERS = {
     difficult: 1.7,
 };
 /**
- * Auto-estimate labor hours for a given truck fraction + difficulty.
- * Multi-load aware: each full load adds 2 hours, then the remainder
- * fraction adds its own LABOR_HOURS_BY_FRACTION lookup. Returns a
- * value rounded to 0.1.
+ * Auto-estimate labor hours for a given truck fraction + difficulty:
+ * the included hours for the load (15 min per 1/4 load, 1 hr per full
+ * load) times the difficulty multiplier. Rounded to 0.01 hr so an easy
+ * job equals its included hours exactly.
  */
 function estimateLaborHours(truckFraction, truckFullLoads = 0, difficulty = "easy") {
-    const fullLoads = Number(truckFullLoads) || 0;
-    let baseHours = fullLoads * 2;
-    const remainderKey = truckFraction || "None";
-    if (remainderKey !== "None" && remainderKey !== "Empty") {
-        baseHours += exports.LABOR_HOURS_BY_FRACTION[remainderKey] ?? exports.LABOR_HOURS_BY_FRACTION["1/2"];
-    }
     const multiplier = exports.DIFFICULTY_LABOR_MULTIPLIERS[(difficulty || "easy")] ?? 1.0;
-    return Math.round(baseHours * multiplier * 10) / 10;
+    return roundHours(includedLaborHours(truckFraction, truckFullLoads) * multiplier);
 }
 /**
- * Cost of labor BEYOND the included 2hrs × 2-crew baseline.
- *   - Extra hours past the included 2 are billed at LABOR_RATE per
- *     person, for up to INCLUDED_CREW people.
- *   - Crew members beyond INCLUDED_CREW are billed at LABOR_RATE for
- *     all estimated hours (not just the extra portion).
+ * Cost of labor BEYOND what the load includes.
+ *   - `includedHours` is the load's allowance (includedLaborHours());
+ *     it defaults to one full truck (INCLUDED_HOURS) for callers that
+ *     don't pass a load.
+ *   - Every person-hour past min(crew, INCLUDED_CREW) × includedHours
+ *     bills at LABOR_RATE.
  * Returns dollars, rounded to the cent.
  */
-function calculateLaborCost(estimatedHours, crewSize = exports.INCLUDED_CREW) {
+function calculateLaborCost(estimatedHours, crewSize = exports.INCLUDED_CREW, includedHours = exports.INCLUDED_HOURS) {
     const hours = Number(estimatedHours) || 0;
     const crew = Number(crewSize) || exports.INCLUDED_CREW;
     if (hours <= 0 || crew <= 0)
         return 0;
-    // Initial allowance: up to INCLUDED_CREW people for INCLUDED_HOURS
-    // hours, baked into the truck price. EVERY person-hour beyond that
-    // allowance bills at LABOR_RATE — $100/hr per person, all crew, no
-    // per-hour cap (Reno 2026-07-06: all additional labor is $100/hr/person).
-    const includedPersonHours = Math.min(crew, exports.INCLUDED_CREW) * exports.INCLUDED_HOURS;
-    const billablePersonHours = Math.max(0, crew * hours - includedPersonHours);
+    // Allowance: up to INCLUDED_CREW people for the load's included hours,
+    // baked into the truck price. EVERY person-hour past it bills at
+    // LABOR_RATE — $100/hr per person (Reno 2026-07-06).
+    const includedPersonHours = Math.min(crew, exports.INCLUDED_CREW) * Math.max(0, Number(includedHours) || 0);
+    const billablePersonHours = Math.max(0, roundHours(crew * hours - includedPersonHours));
     return Math.round(billablePersonHours * exports.LABOR_RATE * 100) / 100;
 }
 // ─── Hauling / labor-only jobs ──────────────────────────────────────
@@ -337,15 +348,14 @@ function calculateJunkEstimate(input) {
             carpetDemo: (Number(input.carpetDemoSqft) || 0) * exports.OTHER_RATES.carpetDemo,
         };
         const envFees = Object.values(envBreakdown).reduce((s, v) => s + v, 0);
-        // Labor — 2 hours of 2-person labor is included with a full truck.
-        // Beyond that, $100/hr per extra person.
+        // Labor — 15 min of 2-person labor is included per 1/4 load (1 hr
+        // per full truck). Beyond that, $100/hr per person.
         //
         // If the caller didn't pass estimatedHours but DID pass a
         // difficulty, auto-estimate via the labor-difficulty model
         // (v0.3+, originally from Kilo). Explicit estimatedHours always
         // wins. Default difficulty is "easy" which produces the same
-        // numbers as v0.2 for typical inputs (a Full truck on easy =
-        // 2 hours = INCLUDED_HOURS, so labor cost stays $0).
+        // auto-estimate equal to the included hours, so labor cost stays $0.
         const crewSize = Number(input.crewSize) || exports.INCLUDED_CREW;
         const explicitHours = parseFloat(String(input.estimatedHours || "0")) || 0;
         const estimatedHours = explicitHours > 0
@@ -358,7 +368,7 @@ function calculateJunkEstimate(input) {
         const haulingOnly = input.haulingOnly === true;
         const laborCost = haulingOnly
             ? calculateHaulingCost(estimatedHours, crewSize)
-            : calculateLaborCost(estimatedHours, crewSize);
+            : calculateLaborCost(estimatedHours, crewSize, includedLaborHours(input.truckFraction, input.truckFullLoads));
         const effectiveBasePrice = haulingOnly ? 0 : basePrice;
         const weightLbs = estimateWeight(fraction, input.truckFullLoads);
         // Dump fee is operational — Kanai's cost, never charged to the

@@ -83,29 +83,47 @@ export declare const DUMP_LOCATIONS: Record<string, {
     label: string;
 }>;
 export declare const LABOR_RATE = 100;
-export declare const INCLUDED_HOURS = 2;
+/**
+ * Labor included in the load price: 15 minutes for a 2-person crew per
+ * 1/4 load — 1/2 = 30 min, a full load = 1 hour, 2 + 1/2 = 2.5 hours
+ * (Reno 2026-12-21; was 2 hours per full load). Anything past that bills
+ * at LABOR_RATE per person-hour.
+ */
+export declare const INCLUDED_MINUTES_PER_QUARTER_LOAD = 15;
+export declare const INCLUDED_HOURS: number;
 export declare const INCLUDED_CREW = 2;
+/** Truckloads as a number: 2 full + "1/2" = 2.5. */
+export declare function loadsFor(truckFraction: string | null | undefined, truckFullLoads?: number | string | null | undefined): number;
+/** Labor hours included with a load of `loads` truckloads (0.25 → 0.25 hr). */
+export declare function includedLaborHoursForLoads(loads: number): number;
+/** Labor hours included with a load size: "1/2" → 0.5, 1 full + "1/4" → 1.25. */
+export declare function includedLaborHours(truckFraction: string | null | undefined, truckFullLoads?: number | string | null | undefined): number;
 export type Difficulty = "easy" | "moderate" | "difficult";
-/** Hours of labor a full crew is expected to take per truck fraction. */
+/**
+ * Base labor hours per truck fraction at easy difficulty — the hours
+ * included with that load (15 min per 1/4), so an easy job bills no
+ * extra labor unless the estimator enters more time.
+ */
 export declare const LABOR_HOURS_BY_FRACTION: Record<string, number>;
 /** Multiplier applied on top of the base hours from LABOR_HOURS_BY_FRACTION. */
 export declare const DIFFICULTY_LABOR_MULTIPLIERS: Record<Difficulty, number>;
 /**
- * Auto-estimate labor hours for a given truck fraction + difficulty.
- * Multi-load aware: each full load adds 2 hours, then the remainder
- * fraction adds its own LABOR_HOURS_BY_FRACTION lookup. Returns a
- * value rounded to 0.1.
+ * Auto-estimate labor hours for a given truck fraction + difficulty:
+ * the included hours for the load (15 min per 1/4 load, 1 hr per full
+ * load) times the difficulty multiplier. Rounded to 0.01 hr so an easy
+ * job equals its included hours exactly.
  */
 export declare function estimateLaborHours(truckFraction: string | null | undefined, truckFullLoads?: number | string | null | undefined, difficulty?: Difficulty | string | null | undefined): number;
 /**
- * Cost of labor BEYOND the included 2hrs × 2-crew baseline.
- *   - Extra hours past the included 2 are billed at LABOR_RATE per
- *     person, for up to INCLUDED_CREW people.
- *   - Crew members beyond INCLUDED_CREW are billed at LABOR_RATE for
- *     all estimated hours (not just the extra portion).
+ * Cost of labor BEYOND what the load includes.
+ *   - `includedHours` is the load's allowance (includedLaborHours());
+ *     it defaults to one full truck (INCLUDED_HOURS) for callers that
+ *     don't pass a load.
+ *   - Every person-hour past min(crew, INCLUDED_CREW) × includedHours
+ *     bills at LABOR_RATE.
  * Returns dollars, rounded to the cent.
  */
-export declare function calculateLaborCost(estimatedHours: number | string | null | undefined, crewSize?: number | string | null | undefined): number;
+export declare function calculateLaborCost(estimatedHours: number | string | null | undefined, crewSize?: number | string | null | undefined, includedHours?: number): number;
 /** Minimum billable hours on a hauling / labor-only job. */
 export declare const HAULING_MIN_HOURS = 3;
 /**
